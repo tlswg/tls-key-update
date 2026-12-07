@@ -591,11 +591,11 @@ MUST be acknowledged before the initiator sends EKU finish or the responder
 sends EKU response, respectively. Processing a crossed EKU request follows
 the EKU collision rules and is not blocked by this deferral of new
 independent handshake transmissions. The acknowledgment requirement at the
-beginning of this section still applies. The abandoned request of the
-endpoint that becomes the responder is an earlier independent handshake
-transmission, so that endpoint MUST NOT send
-`ExtendedKeyUpdate(key_update_response)` until its abandoned request has
-been acknowledged. While waiting, it acknowledges the peer's request as
+beginning of this section still applies. If an endpoint abandons its own
+request and becomes the responder, the abandoned request remains an earlier
+outstanding handshake transmission. The endpoint MUST NOT send
+`ExtendedKeyUpdate(key_update_response)` until that request has been
+acknowledged. While waiting, it MUST acknowledge the peer's request as
 specified in Step 2 of {{DTLSC}}.
 
 `ExtendedKeyUpdate(key_update_finish)` is the initiator's last new
