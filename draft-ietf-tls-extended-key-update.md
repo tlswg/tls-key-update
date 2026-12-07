@@ -1611,9 +1611,9 @@ Notes:
 |  send Resp with KeyShareEntry
 |  (may defer sending if under load;
 |   must send once resources free)
-|  (server: if its CertificateRequest crossed the Req,
-|   completion is deferred until the PHA exchange
-|   has completed)
+|  Crossed PHA: a server whose CertificateRequest crossed the client's Req
+| sends Resp only after it receives the client's PHA Finished, as specified in
+| {{pha-eku-ordering}}.
 |  derive new secrets
 |  update SEND keys (send_key := new)
 |  --> WAIT_I_FIN
