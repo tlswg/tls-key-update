@@ -56,7 +56,6 @@ normative:
 informative:
   I-D.ietf-tls-ecdhe-mlkem:
   I-D.ietf-tls-mlkem:
-  RFC9958:
   ANSSI:
      author:
         org: ANSSI
@@ -967,35 +966,17 @@ such a message MUST NOT, by itself, cause the client to terminate the
 connection. Other applicable requirements for message validity and ordering
 remain in effect.
 
-For DTLS, only the content of the `NewSessionTicket` is ignored> the client MUST still reassemble, sequence, and acknowledge the message as specified in {{Sections 5.2, 5.5 and 7 of DTLS}}, so that processing of subsequent handshake messages is not blocked. A ticket received under the new epoch while an EKU exchange is in progress is handled like any other handshake message, as specified in {{dtls-transition-acks}}.
+For DTLS, only the content of the `NewSessionTicket` is ignored; the client MUST still reassemble, sequence, and acknowledge the message as specified in {{Sections 5.2, 5.5 and 7 of DTLS}}, so that processing of subsequent handshake messages is not blocked. A ticket received under the new epoch while an EKU exchange is in progress is handled like any other handshake message, as specified in {{dtls-transition-acks}}.
 
 # Post-Quantum Cryptography Considerations {#pqc-cons}
 
-The shared secret used by the Extended Key Update mechanism is derived according
-to the negotiated key exchange method. As a result, this specification supports
-the same classes of key establishment mechanisms as TLS itself, including traditional
-Diffie-Hellman-based key exchanges, post-quantum key encapsulation mechanisms (KEMs),
-and hybrid combinations thereof.
-
-In the base TLS protocol, the shared secret is typically established using (EC)DHE
-(see {{Section 7.4 of TLS}}). Recent extensions have introduced support for post-quantum
-and hybrid key establishment mechanisms to facilitate the transition to post-quantum
-cryptography. The rationale for this transition and the associated terminology are
-discussed in {{RFC9958}} and {{RFC9794}}, respectively.
-
-For hybrid mechanisms such as SecP256r1MLKEM768, defined in {{I-D.ietf-tls-ecdhe-mlkem}},
-the shared secret is derived by combining the outputs of the constituent algorithms;
-specifically, it is the concatenation of the ECDHE and ML-KEM shared secrets. For
-ML-KEM-only key exchange, as defined in {{I-D.ietf-tls-mlkem}}, the ML-KEM shared
-secret is provided directly to the TLS key schedule in place of the (EC)DHE shared
-secret.
-
-The Extended Key Update protocol reuses the key exchange representation defined by the
-negotiated mechanism. Consequently, the exchange of fresh key shares during an Extended
-Key Update follows the same encoding and shared-secret derivation rules as the
-corresponding TLS handshake. For KEMs, the initiator generates the encapsulation key
-and the responder performs encapsulation against it, regardless of which peer acted
-as the TLS client or server during the initial handshake.
+Extended Key Update uses the key exchange method negotiated in the
+handshake, including post-quantum and hybrid methods such as those defined
+in {{I-D.ietf-tls-mlkem}} and {{I-D.ietf-tls-ecdhe-mlkem}}. Key shares are
+encoded, and the shared secret is derived, as in the handshake. For KEMs,
+the initiator generates the encapsulation key and the responder performs
+encapsulation against it, regardless of which peer acted as the TLS client
+or server during the initial handshake.
 
 # SSLKEYLOGFILE Update
 
@@ -1610,8 +1591,8 @@ Notes:
 |  (may defer sending if under load;
 |   must send once resources free)
 |  Crossed PHA: a server whose CertificateRequest crossed the client's Req
-| sends Resp only after it receives the client's PHA Finished, as specified in
-| {{pha-eku-ordering}}.
+|   sends Resp only after it receives the client's PHA Finished, as specified in
+|   {{pha-eku-ordering}}.
 |  derive new secrets
 |  update SEND keys (send_key := new)
 |  --> WAIT_I_FIN
