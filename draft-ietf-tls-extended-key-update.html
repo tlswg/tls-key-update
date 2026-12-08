@@ -34,17 +34,17 @@ and DTLS 1.3.
 <!-- Generator version information:
   xml2rfc 3.35.0
     Python 3.14.10
-    ConfigArgParse 1.10.1
+    ConfigArgParse 1.10.2
     google-i18n-address 3.1.1
     intervaltree 3.2.1
     Jinja2 3.1.6
-    lxml 6.1.1
+    lxml 6.2.1
     natsort 8.4.0
-    platformdirs 4.14.7
+    platformdirs 4.14.9
     pycountry 24.6.1
-    PyYAML 6.0.3
-    requests 2.33.1
-    wcwidth 0.9.4
+    PyYAML 6.0.4
+    requests 2.34.2
+    wcwidth 0.9.6
 -->
 <link href="draft-ietf-tls-extended-key-update.xml" rel="alternate" type="application/rfc+xml">
 <link href="#copyright" rel="license">
@@ -1060,11 +1060,11 @@ svg {
 <thead><tr>
 <td class="left">Internet-Draft</td>
 <td class="center">Extended Key Update for TLS</td>
-<td class="right">November 2026</td>
+<td class="right">December 2026</td>
 </tr></thead>
 <tfoot><tr>
 <td class="left">Tschofenig, et al.</td>
-<td class="center">Expires 26 May 2027</td>
+<td class="center">Expires 11 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1080,12 +1080,12 @@ svg {
 <a href="https://www.rfc-editor.org/rfc/rfc9261" class="eref">9261</a>, <a href="https://www.rfc-editor.org/rfc/rfc9846" class="eref">9846</a> (if approved)</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-11-22" class="published">22 November 2026</time>
+<time datetime="2026-12-08" class="published">8 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Standards Track</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-05-26">26 May 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-11">11 June 2027</time></dd>
 <dt class="label-authors">Authors:</dt>
 <dd class="authors">
 <div class="author">
@@ -1161,7 +1161,7 @@ and DTLS 1.3.<a href="#section-abstract-4" class="pilcrow">¶</a></p>
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 26 May 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 11 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -1671,9 +1671,18 @@ encrypted with the old key, before accepting any messages encrypted with the new
 <p id="section-5-4">If TLS peers independently initiate the extended key update and the
 requests cross in flight, the <code>ExtendedKeyUpdate(key_update_request)</code> with the
 lower lexicographic order of the <code>key_exchange</code> value in
-<code>KeyShareEntry</code> <span class="bcp14">MUST</span> be ignored. It <span class="bcp14">MUST NOT</span> be included in the
-transcript hash. This prevents each
-side from advancing keys by two generations. If the tie-break comparison yields
+<code>KeyShareEntry</code> <span class="bcp14">MUST</span> be ignored. The comparison is performed bytewise on
+the contents of the <code>key_exchange</code> field, starting with the first byte and
+treating each byte as an unsigned integer. The ignored request <span class="bcp14">MUST NOT</span> be
+included in the transcript hash. This prevents each
+side from advancing keys by two generations. The endpoint that sent the
+ignored request <span class="bcp14">MUST</span> abandon the exchange it initiated and act as the
+responder for the peer's request, continuing with Step 2. It <span class="bcp14">MUST</span> discard
+the ephemeral key exchange material generated for the abandoned request
+and <span class="bcp14">MUST</span> generate a fresh key share for its
+<code>ExtendedKeyUpdate(key_update_response)</code>. The other
+endpoint remains the initiator and does not send a response to the ignored
+request. If the tie-break comparison yields
 equality (an event that should be impossible for genuine
 asymmetric key pairs), the endpoint <span class="bcp14">MUST</span> treat this as a protocol violation,
 send an "unexpected_message" alert, and close the connection.<a href="#section-5-4" class="pilcrow">¶</a></p>
@@ -1898,7 +1907,14 @@ exchange whose request crosses an EKU request is specified in
 <a href="#pha-eku-ordering" class="auto internal xref">Section 12.3</a>. Any handshake transmissions made for that exception
 <span class="bcp14">MUST</span> be acknowledged before the initiator sends EKU finish or the responder
 sends EKU response, respectively. Processing a crossed EKU request follows
-the EKU collision rules and is not blocked by these restrictions.<a href="#section-6.1-3" class="pilcrow">¶</a></p>
+the EKU collision rules and is not blocked by this deferral of new
+independent handshake transmissions. The acknowledgment requirement at the
+beginning of this section still applies. If an endpoint abandons its own
+request and becomes the responder, the abandoned request remains an earlier
+outstanding handshake transmission. The endpoint <span class="bcp14">MUST NOT</span> send
+<code>ExtendedKeyUpdate(key_update_response)</code> until that request has been
+acknowledged. While waiting, it <span class="bcp14">MUST</span> acknowledge the peer's request as
+specified in Step 2 of <a href="#DTLSC" class="auto internal xref">Section 6</a>.<a href="#section-6.1-3" class="pilcrow">¶</a></p>
 <p id="section-6.1-4"><code>ExtendedKeyUpdate(key_update_finish)</code> is the initiator's last new
 handshake message in its pre-update sending epoch.
 <code>ExtendedKeyUpdate(key_update_response)</code> is the responder's last new
@@ -1958,7 +1974,19 @@ under the old keys and epoch until Step 7 completes, and the responder <span cla
 continue processing and acknowledging those retransmissions while retaining
 the old receive keys.<a href="#section-6.2-5" class="pilcrow">¶</a></p>
 <p id="section-6.2-6">If DTLS peers independently initiate the extended key update and the
-requests cross in flight, they are resolved as specified in <a href="#TLSC" class="auto internal xref">Section 5</a>.<a href="#section-6.2-6" class="pilcrow">¶</a></p>
+requests cross in flight, they are resolved as specified in <a href="#TLSC" class="auto internal xref">Section 5</a>.
+The ignored request is still a DTLS handshake message. The endpoint that
+ignores it <span class="bcp14">MUST</span> reassemble and sequence it as specified in
+Sections <a href="https://rfc-editor.org/rfc/rfc9147#section-5.2" class="relref">5.2</a> and <a href="https://rfc-editor.org/rfc/rfc9147#section-5.5" class="relref">5.5</a> of <span>[<a href="#DTLS" class="cite xref">DTLS</a>]</span> and, because it sends no response, <span class="bcp14">MUST</span>
+acknowledge it and any retransmission of it with an ACK as specified in
+<span><a href="https://rfc-editor.org/rfc/rfc9147#section-7" class="relref">Section 7</a> of [<a href="#DTLS" class="cite xref">DTLS</a>]</span>. The endpoint that sent the ignored request <span class="bcp14">MUST</span>
+continue the DTLS retransmission procedure for that request until it is
+acknowledged, even though it has abandoned the exchange. Otherwise, a lost
+request would leave a gap in the handshake message sequence and prevent the
+peer from processing subsequent handshake messages. As specified in
+<a href="#dtls-handshake-ordering" class="auto internal xref">Section 6.1</a>, that endpoint sends its
+<code>ExtendedKeyUpdate(key_update_response)</code> only after the abandoned request
+has been acknowledged.<a href="#section-6.2-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="handshake-message-format">
@@ -2118,7 +2146,7 @@ the message transmission.<a href="#section-6.4-3" class="pilcrow">¶</a></p>
 updated its epochs and continues sending. The first record that the
 initiator deprotects under the new epoch, here application data, completes
 the exchange and ends the retransmission of the finish message. The
-responder's retention of the old receive keys ends when the first record
+responder can stop retaining the old receive keys once the first record
 from the initiator arrives under the new epoch.<a href="#section-6.4-5" class="pilcrow">¶</a></p>
 <span id="name-example-dtls-13-extended-key-"></span><div id="dtls-implicit-ack">
 <figure id="figure-7">
@@ -2141,7 +2169,7 @@ Client                            Server
 [C: tx=4, rx=4]                   [S: tx=4, rx=4]
 
 [Application Data]         --------&gt;   (epoch 4)
-# Responder stops retaining the epoch-3 receive keys.
+# Responder can stop retaining the epoch-3 receive keys.
 [C: tx=4, rx=4]                   [S: tx=4, rx=4]
 </pre>
 </div>
@@ -3168,7 +3196,14 @@ refer to the send and receive key variables defined in <a href="#term" class="au
         <h3 id="name-tls-13-state-machines">
 <a href="#appendix-B.1" class="section-number selfRef">B.1. </a><a href="#name-tls-13-state-machines" class="section-name selfRef">TLS 1.3 State Machines</a>
         </h3>
-<p id="appendix-B.1-1">This section describes the initiator and responder state machines.<a href="#appendix-B.1-1" class="pilcrow">¶</a></p>
+<p id="appendix-B.1-1">This section describes the initiator and responder state machines.
+The diagrams show the EKU message exchange. The ordering rules between EKU
+and Post-Handshake Certificate-Based Client Authentication (PHA) in
+<a href="#pha-eku-ordering" class="auto internal xref">Section 12.3</a> apply in addition: PHA is not initiated while an EKU
+exchange is in progress, an EKU exchange is not initiated while a PHA
+exchange is outstanding, and when a CertificateRequest crosses the client's
+Req, completion of the EKU exchange is deferred until the PHA exchange has
+completed. Only the last case is shown in the diagrams.<a href="#appendix-B.1-1" class="pilcrow">¶</a></p>
 <div id="initiator-state-machine">
 <section id="appendix-B.1.1">
           <h4 id="name-initiator-state-machine">
@@ -3176,22 +3211,23 @@ refer to the send and receive key variables defined in <a href="#term" class="au
           </h4>
 <div id="appendix-B.1.1-1">
             <div class="alignLeft art-svg artwork" id="appendix-B.1.1-1.1">
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" height="576" width="536" viewBox="0 0 536 576" class="diagram" text-anchor="middle" font-family="monospace" font-size="13px" stroke-linecap="round">
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" height="656" width="536" viewBox="0 0 536 656" class="diagram" text-anchor="middle" font-family="monospace" font-size="13px" stroke-linecap="round">
                 <path d="M 8,32 L 8,112" fill="none" stroke="black"></path>
-                <path d="M 8,192 L 8,496" fill="none" stroke="black"></path>
-                <path d="M 8,528 L 8,560" fill="none" stroke="black"></path>
+                <path d="M 8,192 L 8,576" fill="none" stroke="black"></path>
+                <path d="M 8,608 L 8,640" fill="none" stroke="black"></path>
                 <path d="M 192,32 L 192,112" fill="none" stroke="black"></path>
                 <path d="M 192,192 L 192,240" fill="none" stroke="black"></path>
-                <path d="M 192,528 L 192,560" fill="none" stroke="black"></path>
+                <path d="M 192,608 L 192,640" fill="none" stroke="black"></path>
                 <path d="M 8,32 L 192,32" fill="none" stroke="black"></path>
                 <path d="M 8,112 L 192,112" fill="none" stroke="black"></path>
                 <path d="M 8,192 L 192,192" fill="none" stroke="black"></path>
                 <path d="M 8,240 L 192,240" fill="none" stroke="black"></path>
-                <path d="M 8,528 L 192,528" fill="none" stroke="black"></path>
-                <path d="M 8,560 L 192,560" fill="none" stroke="black"></path>
+                <path d="M 8,608 L 192,608" fill="none" stroke="black"></path>
+                <path d="M 8,640 L 192,640" fill="none" stroke="black"></path>
                 <path d="M 28,248 L 72,336" fill="none" stroke="black"></path>
                 <circle cx="96" cy="352" r="6" class="closeddot" fill="black"></circle>
                 <circle cx="96" cy="368" r="6" class="closeddot" fill="black"></circle>
+                <circle cx="96" cy="384" r="6" class="closeddot" fill="black"></circle>
                 <g class="text">
                   <text x="40" y="52">START</text>
                   <text x="88" y="68">send_key=current,</text>
@@ -3246,52 +3282,83 @@ refer to the send and receive key variables defined in <a href="#term" class="au
                   <text x="376" y="340">update:</text>
                   <text x="120" y="356">set</text>
                   <text x="180" y="356">updating=0</text>
-                  <text x="120" y="372">act</text>
-                  <text x="148" y="372">as</text>
-                  <text x="204" y="372">RESPONDER:</text>
-                  <text x="268" y="372">send</text>
-                  <text x="308" y="372">Resp</text>
-                  <text x="348" y="372">with</text>
-                  <text x="428" y="372">KeyShareEntry,</text>
-                  <text x="132" y="388">derive</text>
-                  <text x="176" y="388">new</text>
-                  <text x="228" y="388">secrets,</text>
-                  <text x="284" y="388">then</text>
-                  <text x="336" y="388">proceed</text>
-                  <text x="380" y="388">as</text>
-                  <text x="404" y="388">in</text>
-                  <text x="456" y="388">responder</text>
-                  <text x="516" y="388">flow</text>
-                  <text x="40" y="420">(2)</text>
-                  <text x="76" y="420">recv</text>
-                  <text x="116" y="420">Resp</text>
-                  <text x="156" y="420">with</text>
-                  <text x="220" y="420">key_share:</text>
-                  <text x="84" y="436">derive</text>
-                  <text x="128" y="436">new</text>
-                  <text x="176" y="436">secrets</text>
-                  <text x="76" y="452">send</text>
-                  <text x="112" y="452">Fin</text>
-                  <text x="172" y="452">(encrypted</text>
-                  <text x="240" y="452">under</text>
-                  <text x="280" y="452">old</text>
-                  <text x="320" y="452">keys)</text>
-                  <text x="84" y="468">update</text>
-                  <text x="132" y="468">SEND</text>
-                  <text x="168" y="468">key</text>
-                  <text x="224" y="468">(send_key</text>
-                  <text x="276" y="468">:=</text>
-                  <text x="308" y="468">new)</text>
-                  <text x="84" y="484">update</text>
-                  <text x="144" y="484">RECEIVE</text>
-                  <text x="192" y="484">key</text>
-                  <text x="260" y="484">(receive_key</text>
-                  <text x="324" y="484">:=</text>
-                  <text x="356" y="484">new)</text>
-                  <text x="72" y="500">set</text>
-                  <text x="132" y="500">updating=0</text>
-                  <text x="64" y="516">v</text>
-                  <text x="52" y="548">FINISHED</text>
+                  <text x="136" y="372">discard</text>
+                  <text x="184" y="372">the</text>
+                  <text x="216" y="372">key</text>
+                  <text x="256" y="372">share</text>
+                  <text x="292" y="372">of</text>
+                  <text x="320" y="372">the</text>
+                  <text x="376" y="372">abandoned</text>
+                  <text x="432" y="372">Req</text>
+                  <text x="120" y="388">act</text>
+                  <text x="148" y="388">as</text>
+                  <text x="204" y="388">RESPONDER:</text>
+                  <text x="268" y="388">send</text>
+                  <text x="308" y="388">Resp</text>
+                  <text x="348" y="388">with</text>
+                  <text x="392" y="388">fresh</text>
+                  <text x="476" y="388">KeyShareEntry,</text>
+                  <text x="132" y="404">derive</text>
+                  <text x="176" y="404">new</text>
+                  <text x="228" y="404">secrets,</text>
+                  <text x="284" y="404">then</text>
+                  <text x="336" y="404">proceed</text>
+                  <text x="380" y="404">as</text>
+                  <text x="404" y="404">in</text>
+                  <text x="456" y="404">responder</text>
+                  <text x="516" y="404">flow</text>
+                  <text x="40" y="436">(B)</text>
+                  <text x="76" y="436">recv</text>
+                  <text x="172" y="436">CertificateRequest</text>
+                  <text x="284" y="436">(client;</text>
+                  <text x="352" y="436">crossed</text>
+                  <text x="404" y="436">with</text>
+                  <text x="448" y="436">Req):</text>
+                  <text x="92" y="452">complete</text>
+                  <text x="144" y="452">the</text>
+                  <text x="176" y="452">PHA</text>
+                  <text x="228" y="452">exchange</text>
+                  <text x="292" y="452">first;</text>
+                  <text x="332" y="452">no</text>
+                  <text x="360" y="452">key</text>
+                  <text x="404" y="452">update</text>
+                  <text x="80" y="468">until</text>
+                  <text x="116" y="468">it</text>
+                  <text x="144" y="468">has</text>
+                  <text x="200" y="468">completed</text>
+                  <text x="272" y="468">(remain</text>
+                  <text x="316" y="468">in</text>
+                  <text x="372" y="468">WAIT_RESP)</text>
+                  <text x="40" y="500">(2)</text>
+                  <text x="76" y="500">recv</text>
+                  <text x="116" y="500">Resp</text>
+                  <text x="156" y="500">with</text>
+                  <text x="220" y="500">key_share:</text>
+                  <text x="84" y="516">derive</text>
+                  <text x="128" y="516">new</text>
+                  <text x="176" y="516">secrets</text>
+                  <text x="84" y="532">update</text>
+                  <text x="144" y="532">RECEIVE</text>
+                  <text x="192" y="532">key</text>
+                  <text x="260" y="532">(receive_key</text>
+                  <text x="324" y="532">:=</text>
+                  <text x="356" y="532">new)</text>
+                  <text x="76" y="548">send</text>
+                  <text x="112" y="548">Fin</text>
+                  <text x="172" y="548">(encrypted</text>
+                  <text x="240" y="548">under</text>
+                  <text x="280" y="548">old</text>
+                  <text x="320" y="548">keys)</text>
+                  <text x="84" y="564">update</text>
+                  <text x="132" y="564">SEND</text>
+                  <text x="168" y="564">key</text>
+                  <text x="224" y="564">(send_key</text>
+                  <text x="276" y="564">:=</text>
+                  <text x="308" y="564">new)</text>
+                  <text x="72" y="580">set</text>
+                  <text x="132" y="580">updating=0</text>
+                  <text x="64" y="596">v</text>
+                  <text x="52" y="628">FINISHED</text>
                 </g>
               </svg><a href="#appendix-B.1.1-1.1" class="pilcrow">¶</a>
 </div>
@@ -3307,6 +3374,9 @@ refer to the send and receive key variables defined in <a href="#term" class="au
             <li class="normal" id="appendix-B.1.1-3.3">
               <p id="appendix-B.1.1-3.3.1">Crossed-requests: ignore the request with LOWER lexicographic key_exchange; if equal, abort.<a href="#appendix-B.1.1-3.3.1" class="pilcrow">¶</a></p>
 </li>
+            <li class="normal" id="appendix-B.1.1-3.4">
+              <p id="appendix-B.1.1-3.4.1">Crossed PHA (B): a client that receives a CertificateRequest before the Resp completes the PHA exchange under the current keys; the EKU exchange completes afterwards, as specified in <a href="#pha-eku-ordering" class="auto internal xref">Section 12.3</a>.<a href="#appendix-B.1.1-3.4.1" class="pilcrow">¶</a></p>
+</li>
           </ul>
 </section>
 </div>
@@ -3317,25 +3387,25 @@ refer to the send and receive key variables defined in <a href="#term" class="au
           </h4>
 <div id="appendix-B.1.2-1">
             <div class="alignLeft art-svg artwork" id="appendix-B.1.2-1.1">
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" height="544" width="360" viewBox="0 0 360 544" class="diagram" text-anchor="middle" font-family="monospace" font-size="13px" stroke-linecap="round">
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" height="592" width="632" viewBox="0 0 632 592" class="diagram" text-anchor="middle" font-family="monospace" font-size="13px" stroke-linecap="round">
                 <path d="M 8,32 L 8,112" fill="none" stroke="black"></path>
-                <path d="M 8,192 L 8,320" fill="none" stroke="black"></path>
-                <path d="M 8,352 L 8,400" fill="none" stroke="black"></path>
-                <path d="M 8,496 L 8,528" fill="none" stroke="black"></path>
+                <path d="M 8,192 L 8,368" fill="none" stroke="black"></path>
+                <path d="M 8,400 L 8,448" fill="none" stroke="black"></path>
+                <path d="M 8,544 L 8,576" fill="none" stroke="black"></path>
                 <path d="M 192,32 L 192,112" fill="none" stroke="black"></path>
                 <path d="M 192,192 L 192,224" fill="none" stroke="black"></path>
-                <path d="M 192,352 L 192,400" fill="none" stroke="black"></path>
-                <path d="M 192,496 L 192,528" fill="none" stroke="black"></path>
+                <path d="M 192,400 L 192,448" fill="none" stroke="black"></path>
+                <path d="M 192,544 L 192,576" fill="none" stroke="black"></path>
                 <path d="M 8,32 L 192,32" fill="none" stroke="black"></path>
                 <path d="M 8,112 L 192,112" fill="none" stroke="black"></path>
                 <path d="M 8,192 L 192,192" fill="none" stroke="black"></path>
                 <path d="M 8,224 L 192,224" fill="none" stroke="black"></path>
-                <path d="M 32,320 L 48,320" fill="none" stroke="black"></path>
-                <path d="M 8,352 L 192,352" fill="none" stroke="black"></path>
+                <path d="M 32,368 L 48,368" fill="none" stroke="black"></path>
                 <path d="M 8,400 L 192,400" fill="none" stroke="black"></path>
-                <path d="M 8,496 L 192,496" fill="none" stroke="black"></path>
-                <path d="M 8,528 L 192,528" fill="none" stroke="black"></path>
-                <polygon class="arrowhead" points="56,320 44,314.4 44,325.6" fill="black" transform="rotate(0,48,320)"></polygon>
+                <path d="M 8,448 L 192,448" fill="none" stroke="black"></path>
+                <path d="M 8,544 L 192,544" fill="none" stroke="black"></path>
+                <path d="M 8,576 L 192,576" fill="none" stroke="black"></path>
+                <polygon class="arrowhead" points="56,368 44,362.4 44,373.6" fill="black" transform="rotate(0,48,368)"></polygon>
                 <g class="text">
                   <text x="40" y="52">START</text>
                   <text x="88" y="68">send_key=current,</text>
@@ -3364,37 +3434,61 @@ refer to the send and receive key variables defined in <a href="#term" class="au
                   <text x="132" y="276">once</text>
                   <text x="192" y="276">resources</text>
                   <text x="256" y="276">free)</text>
-                  <text x="52" y="292">derive</text>
-                  <text x="96" y="292">new</text>
-                  <text x="144" y="292">secrets</text>
-                  <text x="52" y="308">update</text>
-                  <text x="100" y="308">SEND</text>
-                  <text x="140" y="308">keys</text>
-                  <text x="200" y="308">(send_key</text>
-                  <text x="252" y="308">:=</text>
-                  <text x="284" y="308">new)</text>
-                  <text x="100" y="324">WAIT_I_FIN</text>
-                  <text x="56" y="340">v</text>
-                  <text x="60" y="372">WAIT_I_FIN</text>
-                  <text x="60" y="388">updating=1</text>
-                  <text x="56" y="420">|</text>
-                  <text x="16" y="436">(2)</text>
-                  <text x="52" y="436">recv</text>
-                  <text x="88" y="436">Fin</text>
-                  <text x="148" y="436">(encrypted</text>
-                  <text x="216" y="436">under</text>
-                  <text x="256" y="436">old</text>
-                  <text x="296" y="436">keys)</text>
-                  <text x="60" y="452">update</text>
-                  <text x="120" y="452">RECEIVE</text>
-                  <text x="172" y="452">keys</text>
-                  <text x="244" y="452">(receive_key</text>
-                  <text x="308" y="452">:=</text>
-                  <text x="340" y="452">new)</text>
-                  <text x="48" y="468">set</text>
-                  <text x="108" y="468">updating=0</text>
-                  <text x="56" y="484">v</text>
-                  <text x="52" y="516">FINISHED</text>
+                  <text x="56" y="292">Crossed</text>
+                  <text x="108" y="292">PHA:</text>
+                  <text x="136" y="292">a</text>
+                  <text x="172" y="292">server</text>
+                  <text x="224" y="292">whose</text>
+                  <text x="324" y="292">CertificateRequest</text>
+                  <text x="432" y="292">crossed</text>
+                  <text x="480" y="292">the</text>
+                  <text x="532" y="292">client's</text>
+                  <text x="584" y="292">Req</text>
+                  <text x="40" y="308">sends</text>
+                  <text x="84" y="308">Resp</text>
+                  <text x="124" y="308">only</text>
+                  <text x="168" y="308">after</text>
+                  <text x="204" y="308">it</text>
+                  <text x="252" y="308">receives</text>
+                  <text x="304" y="308">the</text>
+                  <text x="356" y="308">client's</text>
+                  <text x="408" y="308">PHA</text>
+                  <text x="464" y="308">Finished,</text>
+                  <text x="516" y="308">as</text>
+                  <text x="568" y="308">specified</text>
+                  <text x="620" y="308">in</text>
+                  <text x="104" y="324">{{pha-eku-ordering}}.</text>
+                  <text x="52" y="340">derive</text>
+                  <text x="96" y="340">new</text>
+                  <text x="144" y="340">secrets</text>
+                  <text x="52" y="356">update</text>
+                  <text x="100" y="356">SEND</text>
+                  <text x="140" y="356">keys</text>
+                  <text x="200" y="356">(send_key</text>
+                  <text x="252" y="356">:=</text>
+                  <text x="284" y="356">new)</text>
+                  <text x="100" y="372">WAIT_I_FIN</text>
+                  <text x="56" y="388">v</text>
+                  <text x="60" y="420">WAIT_I_FIN</text>
+                  <text x="60" y="436">updating=1</text>
+                  <text x="56" y="468">|</text>
+                  <text x="16" y="484">(2)</text>
+                  <text x="52" y="484">recv</text>
+                  <text x="88" y="484">Fin</text>
+                  <text x="148" y="484">(encrypted</text>
+                  <text x="216" y="484">under</text>
+                  <text x="256" y="484">old</text>
+                  <text x="296" y="484">keys)</text>
+                  <text x="60" y="500">update</text>
+                  <text x="120" y="500">RECEIVE</text>
+                  <text x="172" y="500">keys</text>
+                  <text x="244" y="500">(receive_key</text>
+                  <text x="308" y="500">:=</text>
+                  <text x="340" y="500">new)</text>
+                  <text x="48" y="516">set</text>
+                  <text x="108" y="516">updating=0</text>
+                  <text x="56" y="532">v</text>
+                  <text x="52" y="564">FINISHED</text>
                 </g>
               </svg><a href="#appendix-B.1.2-1.1" class="pilcrow">¶</a>
 </div>
@@ -3405,7 +3499,10 @@ refer to the send and receive key variables defined in <a href="#term" class="au
               <p id="appendix-B.1.2-3.1.1">Responder may defer Resp under load (no status reply), then must send it once resources are free.<a href="#appendix-B.1.2-3.1.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="appendix-B.1.2-3.2">
-              <p id="appendix-B.1.2-3.2.1">If a standard KeyUpdate arrives (EKU negotiated), ABORT "unexpected_message".<a href="#appendix-B.1.2-3.2.1" class="pilcrow">¶</a></p>
+              <p id="appendix-B.1.2-3.2.1">Crossed PHA: a server whose CertificateRequest crossed the client's Req does not transition to new keys until the PHA exchange has completed, as specified in <a href="#pha-eku-ordering" class="auto internal xref">Section 12.3</a>.<a href="#appendix-B.1.2-3.2.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="appendix-B.1.2-3.3">
+              <p id="appendix-B.1.2-3.3.1">If a standard KeyUpdate arrives (EKU negotiated), ABORT "unexpected_message".<a href="#appendix-B.1.2-3.3.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3447,7 +3544,7 @@ apply even where a diagram does not show a separate waiting state.<a href="#appe
               <p id="appendix-B.2.1-2.5.1">old_rx - the previous receive epoch remembered during retention.<a href="#appendix-B.2.1-2.5.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="appendix-B.2.1-2.6">
-              <p id="appendix-B.2.1-2.6.1">retain_old - when true, receiver accepts tags old_rx and rx.<a href="#appendix-B.2.1-2.6.1" class="pilcrow">¶</a></p>
+              <p id="appendix-B.2.1-2.6.1">retain_old - when true, the receiver still holds the old receive keys and can process records tagged old_rx in addition to rx.<a href="#appendix-B.2.1-2.6.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="appendix-B.2.1-2.7">
               <p id="appendix-B.2.1-2.7.1">tag=... - the TX-epoch value written on an outgoing message.<a href="#appendix-B.2.1-2.7.1" class="pilcrow">¶</a></p>
@@ -3456,10 +3553,10 @@ apply even where a diagram does not show a separate waiting state.<a href="#appe
               <p id="appendix-B.2.1-2.8.1">e==... - the epoch tag carried on an incoming message (what the peer sent).<a href="#appendix-B.2.1-2.8.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="appendix-B.2.1-2.9">
-              <p id="appendix-B.2.1-2.9.1">FINISHED / START / WAIT_RESP / WAIT_I_FIN / WAIT_R_FIN / ACTIVATE RETENTION / RESPOND / WAIT_ACK - diagram states; FINISHED denotes the steady state after success.<a href="#appendix-B.2.1-2.9.1" class="pilcrow">¶</a></p>
+              <p id="appendix-B.2.1-2.9.1">FINISHED / START / WAIT_RESP / WAIT_I_FIN / ACTIVATE RETENTION / RESPOND / WAIT_ACK - diagram states; FINISHED denotes the steady state after success.<a href="#appendix-B.2.1-2.9.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
-<p id="appendix-B.2.1-3">Crossed requests. If both peers independently initiate the extended key update and the key_update_request messages cross in flight, compare the KeyShareEntry.key_exchange values. The request with the lower lexicographic value must be ignored. If the values are equal, the endpoint must abort with an "unexpected_message" alert. If the peer's value is higher than the local one, the endpoint abandons its in-flight update and processes the peer's request as responder.<a href="#appendix-B.2.1-3" class="pilcrow">¶</a></p>
+<p id="appendix-B.2.1-3">Crossed requests. If both peers independently initiate the extended key update and the key_update_request messages cross in flight, compare the KeyShareEntry.key_exchange values bytewise, treating each byte as an unsigned integer. The request with the lower lexicographic value must be ignored. If the values are equal, the endpoint must abort with an "unexpected_message" alert. If the peer's value is higher than the local one, the endpoint abandons its in-flight update and processes the peer's request as responder. In DTLS, the ignored request is still sequenced and acknowledged with an ACK, and its sender continues to retransmit it until it is acknowledged and sends its response only after that acknowledgment, as specified in <a href="#DTLSC" class="auto internal xref">Section 6</a>.<a href="#appendix-B.2.1-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="state-machine-initiator">
@@ -3469,18 +3566,25 @@ apply even where a diagram does not show a separate waiting state.<a href="#appe
           </h4>
 <p id="appendix-B.2.2-1">The initiator starts in the START state with matching epochs (rx := E; tx := E).
 Once its earlier independent handshake transmissions have been acknowledged,
-it sends a Req and enters WAIT_RESP (updating := 1). New independent
+it sends a Req and enters WAIT_RESP (updating := 1). The Req is
+retransmitted until the initiator receives the Resp or an ACK of the Req.
+The responder sends such an ACK when it defers its response. The ACK only
+ends the retransmission; the initiator remains in WAIT_RESP until the Resp
+arrives. New independent
 handshake transmissions are deferred until local completion, subject to
 the PHA cross-flight exception in <a href="#pha-eku-ordering" class="auto internal xref">Section 12.3</a>. While waiting, APP
 data may be sent at any time (tagged with the current tx) and received
 according to the APP acceptance rule below.<a href="#appendix-B.2.2-1" class="pilcrow">¶</a></p>
-<p id="appendix-B.2.2-2">Once the responder returns Resp with a tag matching the current rx, the initiator derives new key material. The initiator activates retention mode: the old epoch is remembered, the receive epoch is incremented, and application data is accepted under both epochs for a transition period. It then sends Fin still tagged with the old tx and enters WAIT_ACK without changing its transmit epoch.<a href="#appendix-B.2.2-2" class="pilcrow">¶</a></p>
-<p id="appendix-B.2.2-3">If a peer key_update_request arrives while in WAIT_RESP (crossed updates), apply the crossed-request rule above. If the peer's key_exchange is higher, abandon the local update (updating := 0) and continue as responder: send key_update_response, derive new secrets, then proceed with the responder flow. If lower, ignore the peer's request; if equal, abort with "unexpected_message".<a href="#appendix-B.2.2-3" class="pilcrow">¶</a></p>
+<p id="appendix-B.2.2-2">Once the responder returns Resp with a tag matching the current rx, the initiator derives new key material. The initiator activates retention mode: the old epoch is remembered, the receive epoch is incremented, and application data can be received under both epochs for a transition period. It then sends Fin still tagged with the old tx and enters WAIT_ACK without changing its transmit epoch.<a href="#appendix-B.2.2-2" class="pilcrow">¶</a></p>
+<p id="appendix-B.2.2-3">If a peer key_update_request arrives while in WAIT_RESP (crossed updates), apply the crossed-request rule above. If the peer's key_exchange is higher, abandon the local update (updating := 0) and continue as responder: discard the key share of the abandoned request, send key_update_response with a fresh key share, derive new secrets, then proceed with the responder flow. The abandoned Req is still retransmitted until it is acknowledged, and the key_update_response is sent only after that acknowledgment; the peer's request is acknowledged while waiting. If lower, ignore the peer's request but still sequence it and acknowledge it with an ACK; if equal, abort with "unexpected_message".<a href="#appendix-B.2.2-3" class="pilcrow">¶</a></p>
 <p id="appendix-B.2.2-4">Upon receiving any record that it deprotects under the updated receive
 epoch, typically the responder's ACK of Fin, the initiator treats Fin as
 acknowledged, updates its transmit epoch (tx := rx), stops retransmitting
-Fin, disables retention, and clears the update flag. The record is then
-processed under the new epoch. The state machine returns to FINISHED.<a href="#appendix-B.2.2-4" class="pilcrow">¶</a></p>
+Fin, and clears the update flag. The record is then processed under the new
+epoch. The state machine returns to FINISHED. From this point on the
+initiator is no longer required to retain the old receive keys and may
+clear retain_old. While it still holds those keys, late records under the
+old epoch are handled as described at the beginning of <a href="#DTLSC" class="auto internal xref">Section 6</a>.<a href="#appendix-B.2.2-4" class="pilcrow">¶</a></p>
 <p id="appendix-B.2.2-5">A CertificateRequest, a peer key_update_request, a NewSessionTicket, or
 application data received under the new epoch in WAIT_ACK therefore
 completes the update first and is then processed in FINISHED, as specified
@@ -3500,40 +3604,40 @@ old epoch, including a CID change, do not change tx.<a href="#appendix-B.2.2-5" 
           </ul>
 <div id="appendix-B.2.2-8">
             <div class="alignLeft art-svg artwork" id="appendix-B.2.2-8.1">
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" height="896" width="536" viewBox="0 0 536 896" class="diagram" text-anchor="middle" font-family="monospace" font-size="13px" stroke-linecap="round">
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" height="1056" width="528" viewBox="0 0 528 1056" class="diagram" text-anchor="middle" font-family="monospace" font-size="13px" stroke-linecap="round">
                 <path d="M 8,32 L 8,80" fill="none" stroke="black"></path>
                 <path d="M 8,160 L 8,192" fill="none" stroke="black"></path>
-                <path d="M 8,512 L 8,576" fill="none" stroke="black"></path>
-                <path d="M 8,640 L 8,672" fill="none" stroke="black"></path>
-                <path d="M 8,848 L 8,880" fill="none" stroke="black"></path>
-                <path d="M 16,200 L 16,432" fill="none" stroke="black"></path>
-                <path d="M 56,200 L 56,400" fill="none" stroke="black"></path>
-                <path d="M 56,680 L 56,752" fill="none" stroke="black"></path>
-                <path d="M 88,464 L 88,504" fill="none" stroke="black"></path>
-                <path d="M 96,200 L 96,368" fill="none" stroke="black"></path>
-                <path d="M 184,512 L 184,576" fill="none" stroke="black"></path>
+                <path d="M 8,656 L 8,720" fill="none" stroke="black"></path>
+                <path d="M 8,784 L 8,816" fill="none" stroke="black"></path>
+                <path d="M 8,992 L 8,1040" fill="none" stroke="black"></path>
+                <path d="M 16,200 L 16,496" fill="none" stroke="black"></path>
+                <path d="M 56,200 L 56,464" fill="none" stroke="black"></path>
+                <path d="M 56,824 L 56,896" fill="none" stroke="black"></path>
+                <path d="M 88,528 L 88,648" fill="none" stroke="black"></path>
+                <path d="M 96,200 L 96,432" fill="none" stroke="black"></path>
+                <path d="M 184,656 L 184,720" fill="none" stroke="black"></path>
                 <path d="M 192,200 L 192,256" fill="none" stroke="black"></path>
                 <path d="M 256,160 L 256,192" fill="none" stroke="black"></path>
-                <path d="M 256,640 L 256,672" fill="none" stroke="black"></path>
+                <path d="M 256,784 L 256,816" fill="none" stroke="black"></path>
                 <path d="M 280,32 L 280,80" fill="none" stroke="black"></path>
-                <path d="M 352,848 L 352,880" fill="none" stroke="black"></path>
+                <path d="M 352,992 L 352,1040" fill="none" stroke="black"></path>
                 <path d="M 8,32 L 280,32" fill="none" stroke="black"></path>
                 <path d="M 8,80 L 280,80" fill="none" stroke="black"></path>
                 <path d="M 8,160 L 256,160" fill="none" stroke="black"></path>
                 <path d="M 8,192 L 256,192" fill="none" stroke="black"></path>
                 <path d="M 192,256 L 208,256" fill="none" stroke="black"></path>
-                <path d="M 96,368 L 112,368" fill="none" stroke="black"></path>
-                <path d="M 56,400 L 72,400" fill="none" stroke="black"></path>
-                <path d="M 16,432 L 32,432" fill="none" stroke="black"></path>
-                <path d="M 8,512 L 184,512" fill="none" stroke="black"></path>
-                <path d="M 8,576 L 184,576" fill="none" stroke="black"></path>
-                <path d="M 8,640 L 256,640" fill="none" stroke="black"></path>
-                <path d="M 8,672 L 256,672" fill="none" stroke="black"></path>
-                <path d="M 8,848 L 352,848" fill="none" stroke="black"></path>
-                <path d="M 8,880 L 352,880" fill="none" stroke="black"></path>
+                <path d="M 96,432 L 112,432" fill="none" stroke="black"></path>
+                <path d="M 56,464 L 72,464" fill="none" stroke="black"></path>
+                <path d="M 16,496 L 32,496" fill="none" stroke="black"></path>
+                <path d="M 8,656 L 184,656" fill="none" stroke="black"></path>
+                <path d="M 8,720 L 184,720" fill="none" stroke="black"></path>
+                <path d="M 8,784 L 256,784" fill="none" stroke="black"></path>
+                <path d="M 8,816 L 256,816" fill="none" stroke="black"></path>
+                <path d="M 8,992 L 352,992" fill="none" stroke="black"></path>
+                <path d="M 8,1040 L 352,1040" fill="none" stroke="black"></path>
                 <polygon class="arrowhead" points="200,200 188,194.4 188,205.6" fill="black" transform="rotate(270,192,200)"></polygon>
                 <polygon class="arrowhead" points="104,200 92,194.4 92,205.6" fill="black" transform="rotate(270,96,200)"></polygon>
-                <polygon class="arrowhead" points="96,504 84,498.4 84,509.6" fill="black" transform="rotate(90,88,504)"></polygon>
+                <polygon class="arrowhead" points="96,648 84,642.4 84,653.6" fill="black" transform="rotate(90,88,648)"></polygon>
                 <polygon class="arrowhead" points="64,200 52,194.4 52,205.6" fill="black" transform="rotate(270,56,200)"></polygon>
                 <polygon class="arrowhead" points="24,200 12,194.4 12,205.6" fill="black" transform="rotate(270,16,200)"></polygon>
                 <g class="text">
@@ -3568,114 +3672,150 @@ old epoch, including a CID change, do not change tx.<a href="#appendix-B.2.2-5" 
                   <text x="296" y="276">&lt;</text>
                   <text x="328" y="276">local</text>
                   <text x="372" y="276">-&gt;</text>
-                  <text x="412" y="276">IGNORE</text>
-                  <text x="488" y="276">(Self-Loop)</text>
-                  <text x="236" y="292">if</text>
-                  <text x="268" y="292">peer</text>
-                  <text x="300" y="292">==</text>
-                  <text x="336" y="292">local</text>
-                  <text x="372" y="292">-&gt;</text>
-                  <text x="408" y="292">ABORT</text>
-                  <text x="472" y="292">(Error)</text>
+                  <text x="416" y="276">IGNORE,</text>
+                  <text x="468" y="276">send</text>
+                  <text x="504" y="276">ACK</text>
+                  <text x="432" y="292">(Self-Loop)</text>
                   <text x="236" y="308">if</text>
                   <text x="268" y="308">peer</text>
-                  <text x="296" y="308">&gt;</text>
-                  <text x="328" y="308">local</text>
+                  <text x="300" y="308">==</text>
+                  <text x="336" y="308">local</text>
                   <text x="372" y="308">-&gt;</text>
-                  <text x="416" y="308">ABANDON</text>
-                  <text x="480" y="308">update;</text>
-                  <text x="420" y="324">updating</text>
-                  <text x="468" y="324">:=</text>
-                  <text x="492" y="324">0;</text>
-                  <text x="400" y="340">act</text>
-                  <text x="428" y="340">as</text>
-                  <text x="480" y="340">RESPONDER</text>
-                  <text x="136" y="372">APP</text>
-                  <text x="172" y="372">send</text>
-                  <text x="232" y="372">(anytime)</text>
-                  <text x="400" y="372">(Self-Loop)</text>
-                  <text x="96" y="404">APP</text>
-                  <text x="136" y="404">recv:</text>
-                  <text x="204" y="404">retain_old</text>
-                  <text x="260" y="404">&amp;&amp;</text>
-                  <text x="280" y="404">e</text>
-                  <text x="300" y="404">==</text>
-                  <text x="340" y="404">old_rx</text>
-                  <text x="432" y="404">(Self-Loop)</text>
-                  <text x="56" y="436">APP</text>
-                  <text x="96" y="436">recv:</text>
-                  <text x="128" y="436">e</text>
-                  <text x="148" y="436">==</text>
-                  <text x="172" y="436">rx</text>
-                  <text x="440" y="436">(Self-Loop)</text>
-                  <text x="116" y="468">recv</text>
-                  <text x="156" y="468">Resp</text>
-                  <text x="188" y="468">[e</text>
-                  <text x="212" y="468">==</text>
-                  <text x="240" y="468">rx]</text>
-                  <text x="124" y="484">derive</text>
-                  <text x="184" y="484">secrets</text>
-                  <text x="52" y="532">ACTIVATE</text>
-                  <text x="128" y="532">RETENTION</text>
-                  <text x="60" y="548">old_rx=rx;</text>
-                  <text x="72" y="564">retain_old=1;</text>
-                  <text x="148" y="564">rx++</text>
-                  <text x="88" y="596">|</text>
-                  <text x="16" y="612">(2)</text>
-                  <text x="52" y="612">send</text>
-                  <text x="88" y="612">Fin</text>
-                  <text x="140" y="612">[tag=old</text>
-                  <text x="192" y="612">tx]</text>
-                  <text x="88" y="628">v</text>
-                  <text x="52" y="660">WAIT_ACK</text>
-                  <text x="128" y="660">(updating</text>
-                  <text x="176" y="660">=</text>
-                  <text x="196" y="660">1)</text>
-                  <text x="88" y="708">APP</text>
-                  <text x="124" y="708">send</text>
-                  <text x="176" y="708">allowed</text>
-                  <text x="232" y="708">(send</text>
-                  <text x="276" y="708">with</text>
-                  <text x="312" y="708">old</text>
-                  <text x="344" y="708">tx)</text>
-                  <text x="88" y="724">APP</text>
-                  <text x="128" y="724">recv:</text>
-                  <text x="196" y="724">retain_old</text>
-                  <text x="252" y="724">&amp;&amp;</text>
-                  <text x="272" y="724">e</text>
-                  <text x="292" y="724">==</text>
-                  <text x="332" y="724">old_rx</text>
-                  <text x="416" y="724">(Self-Loop)</text>
-                  <text x="108" y="740">Timeout:</text>
-                  <text x="188" y="740">retransmit</text>
-                  <text x="248" y="740">Fin</text>
-                  <text x="300" y="740">[tag=old</text>
-                  <text x="352" y="740">tx]</text>
-                  <text x="16" y="772">(3)</text>
-                  <text x="52" y="772">recv</text>
-                  <text x="88" y="772">any</text>
-                  <text x="132" y="772">record</text>
-                  <text x="192" y="772">[e==rx]</text>
-                  <text x="52" y="788">(ACK</text>
-                  <text x="84" y="788">of</text>
-                  <text x="116" y="788">Fin,</text>
-                  <text x="176" y="788">handshake</text>
-                  <text x="252" y="788">message,</text>
-                  <text x="300" y="788">or</text>
-                  <text x="332" y="788">APP)</text>
-                  <text x="48" y="804">Fin</text>
-                  <text x="120" y="804">acknowledged;</text>
-                  <text x="204" y="804">tx=rx;</text>
-                  <text x="288" y="804">retain_old=0;</text>
-                  <text x="68" y="820">updating</text>
-                  <text x="116" y="820">:=</text>
-                  <text x="140" y="820">0;</text>
-                  <text x="172" y="820">then</text>
-                  <text x="224" y="820">process</text>
-                  <text x="272" y="820">the</text>
-                  <text x="316" y="820">record</text>
-                  <text x="56" y="836">v</text>
-                  <text x="52" y="868">FINISHED</text>
+                  <text x="408" y="308">ABORT</text>
+                  <text x="472" y="308">(Error)</text>
+                  <text x="236" y="324">if</text>
+                  <text x="268" y="324">peer</text>
+                  <text x="296" y="324">&gt;</text>
+                  <text x="328" y="324">local</text>
+                  <text x="372" y="324">-&gt;</text>
+                  <text x="416" y="324">ABANDON</text>
+                  <text x="480" y="324">update;</text>
+                  <text x="420" y="340">updating</text>
+                  <text x="468" y="340">:=</text>
+                  <text x="492" y="340">0;</text>
+                  <text x="400" y="356">ACK</text>
+                  <text x="436" y="356">peer</text>
+                  <text x="476" y="356">Req;</text>
+                  <text x="428" y="372">retransmit</text>
+                  <text x="488" y="372">Req</text>
+                  <text x="408" y="388">until</text>
+                  <text x="460" y="388">ACKed;</text>
+                  <text x="508" y="388">then</text>
+                  <text x="400" y="404">act</text>
+                  <text x="428" y="404">as</text>
+                  <text x="480" y="404">RESPONDER</text>
+                  <text x="136" y="436">APP</text>
+                  <text x="172" y="436">send</text>
+                  <text x="232" y="436">(anytime)</text>
+                  <text x="400" y="436">(Self-Loop)</text>
+                  <text x="96" y="468">APP</text>
+                  <text x="136" y="468">recv:</text>
+                  <text x="204" y="468">retain_old</text>
+                  <text x="260" y="468">&amp;&amp;</text>
+                  <text x="280" y="468">e</text>
+                  <text x="300" y="468">==</text>
+                  <text x="340" y="468">old_rx</text>
+                  <text x="432" y="468">(Self-Loop)</text>
+                  <text x="56" y="500">APP</text>
+                  <text x="96" y="500">recv:</text>
+                  <text x="128" y="500">e</text>
+                  <text x="148" y="500">==</text>
+                  <text x="172" y="500">rx</text>
+                  <text x="440" y="500">(Self-Loop)</text>
+                  <text x="132" y="532">Timeout:</text>
+                  <text x="212" y="532">retransmit</text>
+                  <text x="272" y="532">Req</text>
+                  <text x="324" y="532">[tag=tx]</text>
+                  <text x="140" y="548">(until</text>
+                  <text x="188" y="548">Resp</text>
+                  <text x="220" y="548">or</text>
+                  <text x="248" y="548">ACK</text>
+                  <text x="276" y="548">of</text>
+                  <text x="304" y="548">Req</text>
+                  <text x="332" y="548">is</text>
+                  <text x="384" y="548">received)</text>
+                  <text x="116" y="564">recv</text>
+                  <text x="152" y="564">ACK</text>
+                  <text x="180" y="564">of</text>
+                  <text x="212" y="564">Req:</text>
+                  <text x="252" y="564">stop</text>
+                  <text x="332" y="564">retransmitting</text>
+                  <text x="412" y="564">Req,</text>
+                  <text x="140" y="580">remain</text>
+                  <text x="180" y="580">in</text>
+                  <text x="232" y="580">WAIT_RESP</text>
+                  <text x="116" y="612">recv</text>
+                  <text x="156" y="612">Resp</text>
+                  <text x="188" y="612">[e</text>
+                  <text x="212" y="612">==</text>
+                  <text x="240" y="612">rx]</text>
+                  <text x="124" y="628">derive</text>
+                  <text x="184" y="628">secrets</text>
+                  <text x="52" y="676">ACTIVATE</text>
+                  <text x="128" y="676">RETENTION</text>
+                  <text x="60" y="692">old_rx=rx;</text>
+                  <text x="72" y="708">retain_old=1;</text>
+                  <text x="148" y="708">rx++</text>
+                  <text x="88" y="740">|</text>
+                  <text x="16" y="756">(2)</text>
+                  <text x="52" y="756">send</text>
+                  <text x="88" y="756">Fin</text>
+                  <text x="140" y="756">[tag=old</text>
+                  <text x="192" y="756">tx]</text>
+                  <text x="88" y="772">v</text>
+                  <text x="52" y="804">WAIT_ACK</text>
+                  <text x="128" y="804">(updating</text>
+                  <text x="176" y="804">=</text>
+                  <text x="196" y="804">1)</text>
+                  <text x="88" y="852">APP</text>
+                  <text x="124" y="852">send</text>
+                  <text x="176" y="852">allowed</text>
+                  <text x="232" y="852">(send</text>
+                  <text x="276" y="852">with</text>
+                  <text x="312" y="852">old</text>
+                  <text x="344" y="852">tx)</text>
+                  <text x="88" y="868">APP</text>
+                  <text x="128" y="868">recv:</text>
+                  <text x="196" y="868">retain_old</text>
+                  <text x="252" y="868">&amp;&amp;</text>
+                  <text x="272" y="868">e</text>
+                  <text x="292" y="868">==</text>
+                  <text x="332" y="868">old_rx</text>
+                  <text x="416" y="868">(Self-Loop)</text>
+                  <text x="108" y="884">Timeout:</text>
+                  <text x="188" y="884">retransmit</text>
+                  <text x="248" y="884">Fin</text>
+                  <text x="300" y="884">[tag=old</text>
+                  <text x="352" y="884">tx]</text>
+                  <text x="16" y="916">(3)</text>
+                  <text x="52" y="916">recv</text>
+                  <text x="88" y="916">any</text>
+                  <text x="132" y="916">record</text>
+                  <text x="192" y="916">[e==rx]</text>
+                  <text x="52" y="932">(ACK</text>
+                  <text x="84" y="932">of</text>
+                  <text x="116" y="932">Fin,</text>
+                  <text x="176" y="932">handshake</text>
+                  <text x="252" y="932">message,</text>
+                  <text x="300" y="932">or</text>
+                  <text x="332" y="932">APP)</text>
+                  <text x="48" y="948">Fin</text>
+                  <text x="120" y="948">acknowledged;</text>
+                  <text x="204" y="948">tx=rx;</text>
+                  <text x="68" y="964">updating</text>
+                  <text x="116" y="964">:=</text>
+                  <text x="140" y="964">0;</text>
+                  <text x="172" y="964">then</text>
+                  <text x="224" y="964">process</text>
+                  <text x="272" y="964">the</text>
+                  <text x="316" y="964">record</text>
+                  <text x="56" y="980">v</text>
+                  <text x="52" y="1012">FINISHED</text>
+                  <text x="64" y="1028">(retain_old</text>
+                  <text x="128" y="1028">may</text>
+                  <text x="160" y="1028">now</text>
+                  <text x="188" y="1028">be</text>
+                  <text x="236" y="1028">cleared)</text>
                 </g>
               </svg><a href="#appendix-B.2.2-8.1" class="pilcrow">¶</a>
 </div>
@@ -3687,7 +3827,7 @@ old epoch, including a CID change, do not change tx.<a href="#appendix-B.2.2-5" 
           <h4 id="name-state-machine-responder">
 <a href="#appendix-B.2.3" class="section-number selfRef">B.2.3. </a><a href="#name-state-machine-responder" class="section-name selfRef">State Machine (Responder)</a>
           </h4>
-<p id="appendix-B.2.3-1">The responder starts in the START state with synchronized transmit and receive epochs (rx := E; tx := E) and no update in progress. Application data can be transmitted at any time using the sender's current transmit epoch. A receiver must accept application data if the epoch tag on the DTLS record equals the receiver's current receive epoch. If the receiver has retention active (retain_old == true), the receiver must also accept DTLS records whose epoch tag equals the remembered previous epoch.<a href="#appendix-B.2.3-1" class="pilcrow">¶</a></p>
+<p id="appendix-B.2.3-1">The responder starts in the START state with synchronized transmit and receive epochs (rx := E; tx := E) and no update in progress. Application data can be transmitted at any time using the sender's current transmit epoch. A receiver accepts application data if the epoch tag on the DTLS record equals the receiver's current receive epoch. If the receiver has retention active (retain_old == true), it should also process DTLS records whose epoch tag equals the remembered previous epoch, but may discard them, as described at the beginning of <a href="#DTLSC" class="auto internal xref">Section 6</a>. Retransmissions of Fin are not discarded while the old receive keys are retained, as described below.<a href="#appendix-B.2.3-1" class="pilcrow">¶</a></p>
 <p id="appendix-B.2.3-2">Upon receiving an <code>ExtendedKeyUpdate(key_update_request)</code> (Req), the responder
 transitions to RESPOND. It waits for acknowledgment of earlier independent
 handshake transmissions before sending <code>ExtendedKeyUpdate(key_update_response)</code>
@@ -3717,22 +3857,22 @@ retransmissions of Fin under the old epoch and sends a new ACK under its
 current tx. The responder may send APP data and, subject to
 <a href="#dtls-handshake-ordering" class="auto internal xref">Section 6.1</a>, new handshake messages under the new tx
 without waiting for a record from the initiator under the new epoch.<a href="#appendix-B.2.3-5" class="pilcrow">¶</a></p>
-<p id="appendix-B.2.3-6">Retention at the responder ends on the first record received under the new rx (then retain_old := 0). This can be application data, a handshake message such as the client's Certificate in a PHA exchange, or an ACK. APP traffic is otherwise permitted at any time; reordering is tolerated by the acceptance rule.<a href="#appendix-B.2.3-6" class="pilcrow">¶</a></p>
-<p id="appendix-B.2.3-7">APP acceptance rule (receiver): accept if e == rx or (retain_old &amp;&amp; e == old_rx). If retain_old is set and any record with the new rx arrives, clear retain_old.<a href="#appendix-B.2.3-7" class="pilcrow">¶</a></p>
+<p id="appendix-B.2.3-6">The responder retains the old receive keys at least until the first record is received under the new rx; after that it may clear retain_old. This record can be application data, a handshake message such as the client's Certificate in a PHA exchange, or an ACK. APP traffic is otherwise permitted at any time; reordering is tolerated by the acceptance rule.<a href="#appendix-B.2.3-6" class="pilcrow">¶</a></p>
+<p id="appendix-B.2.3-7">APP acceptance rule (receiver): accept if e == rx. If retain_old is set, records with e == old_rx should also be processed but may be discarded. Once a record with the new rx has arrived, retain_old may be cleared.<a href="#appendix-B.2.3-7" class="pilcrow">¶</a></p>
 <div id="appendix-B.2.3-8">
             <div class="alignLeft art-svg artwork" id="appendix-B.2.3-8.1">
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" height="624" width="536" viewBox="0 0 536 624" class="diagram" text-anchor="middle" font-family="monospace" font-size="13px" stroke-linecap="round">
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" height="640" width="536" viewBox="0 0 536 640" class="diagram" text-anchor="middle" font-family="monospace" font-size="13px" stroke-linecap="round">
                 <path d="M 8,32 L 8,80" fill="none" stroke="black"></path>
                 <path d="M 8,160 L 8,192" fill="none" stroke="black"></path>
                 <path d="M 8,288 L 8,336" fill="none" stroke="black"></path>
                 <path d="M 8,400 L 8,480" fill="none" stroke="black"></path>
-                <path d="M 8,560 L 8,608" fill="none" stroke="black"></path>
+                <path d="M 8,560 L 8,624" fill="none" stroke="black"></path>
                 <path d="M 56,200 L 56,280" fill="none" stroke="black"></path>
                 <path d="M 136,288 L 136,336" fill="none" stroke="black"></path>
                 <path d="M 184,400 L 184,480" fill="none" stroke="black"></path>
                 <path d="M 192,160 L 192,192" fill="none" stroke="black"></path>
                 <path d="M 280,32 L 280,80" fill="none" stroke="black"></path>
-                <path d="M 352,560 L 352,608" fill="none" stroke="black"></path>
+                <path d="M 352,560 L 352,624" fill="none" stroke="black"></path>
                 <path d="M 8,32 L 280,32" fill="none" stroke="black"></path>
                 <path d="M 8,80 L 280,80" fill="none" stroke="black"></path>
                 <path d="M 8,160 L 192,160" fill="none" stroke="black"></path>
@@ -3742,7 +3882,7 @@ without waiting for a record from the initiator under the new epoch.<a href="#ap
                 <path d="M 8,400 L 184,400" fill="none" stroke="black"></path>
                 <path d="M 8,480 L 184,480" fill="none" stroke="black"></path>
                 <path d="M 8,560 L 352,560" fill="none" stroke="black"></path>
-                <path d="M 8,608 L 352,608" fill="none" stroke="black"></path>
+                <path d="M 8,624 L 352,624" fill="none" stroke="black"></path>
                 <polygon class="arrowhead" points="64,280 52,274.4 52,285.6" fill="black" transform="rotate(90,56,280)"></polygon>
                 <g class="text">
                   <text x="40" y="52">START</text>
@@ -3814,13 +3954,17 @@ without waiting for a record from the initiator under the new epoch.<a href="#ap
                   <text x="268" y="532">tx==rx</text>
                   <text x="56" y="548">v</text>
                   <text x="52" y="580">FINISHED</text>
-                  <text x="72" y="596">(retain_old=0</text>
-                  <text x="140" y="596">on</text>
-                  <text x="176" y="596">first</text>
-                  <text x="228" y="596">record</text>
-                  <text x="268" y="596">at</text>
-                  <text x="296" y="596">new</text>
-                  <text x="328" y="596">rx)</text>
+                  <text x="64" y="596">(retain_old</text>
+                  <text x="128" y="596">may</text>
+                  <text x="156" y="596">be</text>
+                  <text x="200" y="596">cleared</text>
+                  <text x="256" y="596">after</text>
+                  <text x="296" y="596">the</text>
+                  <text x="48" y="612">first</text>
+                  <text x="100" y="612">record</text>
+                  <text x="140" y="612">at</text>
+                  <text x="168" y="612">new</text>
+                  <text x="200" y="612">rx)</text>
                 </g>
               </svg><a href="#appendix-B.2.3-8.1" class="pilcrow">¶</a>
 </div>
