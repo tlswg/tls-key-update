@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-08T10:20:30.904475+00:00",
+  "timestamp": "2026-12-10T13:44:31.070227+00:00",
   "repo": "tlswg/tls-key-update",
   "labels": [
     {
@@ -12184,6 +12184,32 @@
           "comments": []
         }
       ]
+    },
+    {
+      "number": 141,
+      "id": "PR_kwDOMJPqLM8AAAABVJOILg",
+      "title": "Update to PQC section to simplify",
+      "url": "https://github.com/tlswg/tls-key-update/pull/141",
+      "state": "OPEN",
+      "author": "tireddy2",
+      "authorAssociation": "COLLABORATOR",
+      "assignees": [],
+      "labels": [],
+      "body": "",
+      "createdAt": "2026-12-08T13:49:40Z",
+      "updatedAt": "2026-12-08T13:50:01Z",
+      "baseRepository": "tlswg/tls-key-update",
+      "baseRefName": "main",
+      "baseRefOid": "e9e3fea5047b136cc48529021396b46c28463bc6",
+      "headRepository": "tlswg/tls-key-update",
+      "headRefName": "tireddy2-patch-22",
+      "headRefOid": "53e8a724e6b0d4fd2de18fce9a968b029efeae40",
+      "closedAt": null,
+      "mergedAt": null,
+      "mergedBy": null,
+      "mergeCommit": null,
+      "comments": [],
+      "reviews": []
     }
   ]
 }
